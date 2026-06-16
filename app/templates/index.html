@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>pi-tracker</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet">
+  <link href="/static/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="container-fluid mt-3">
+  <div class="row">
+
+    <!-- Video panel -->
+    <div class="col-lg-8 col-md-7 mb-3">
+      <div class="video-wrapper" id="videoWrapper"
+           style="width:{{ frame_width }}px; height:{{ frame_height }}px;">
+        <img id="videoFeed" src="/video_feed"
+             width="{{ frame_width }}" height="{{ frame_height }}">
+        <canvas id="overlay"
+                width="{{ frame_width }}" height="{{ frame_height }}"></canvas>
+      </div>
+    </div>
+
+    <!-- Controls panel -->
+    <div class="col-lg-4 col-md-5 mb-3">
+      <h4 class="mb-3">&#x1F4F7; pi-tracker</h4>
+
+      <div class="mb-3">
+        <strong>Status:</strong>
+        <span id="statusBadge" class="badge bg-secondary ms-2">IDLE</span>
+      </div>
+
+      <div class="mb-3">
+        <strong>Label:</strong>
+        <span id="labelText" class="ms-2 text-info">—</span>
+      </div>
+
+      <div class="mb-3">
+        <strong>Offset:</strong>
+        <span id="offsetText" class="ms-2 font-monospace">—</span>
+      </div>
+
+      <div class="d-grid gap-2">
+        <button id="btnIdentify" class="btn btn-primary" disabled>
+          &#x1F50D; Identify
+        </button>
+        <button id="btnClear" class="btn btn-outline-secondary">
+          &#x2716; Clear Tracker
+        </button>
+      </div>
+
+      <hr>
+      <p class="text-muted small">
+        Draw a box on the video to start tracking.<br>
+        Click <strong>Identify</strong> to ask the vision LLM what
+        the tracked object is.
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  const canvas  = document.getElementById("overlay");
+  const ctx     = canvas.getContext("2d");
+  const btnId   = document.getElementById("btnIdentify");
+  const btnClr  = document.getElementById("btnClear");
+  const badge   = document.getElementById("statusBadge");
+  const labelEl = document.getElementById("labelText");
+  const offEl   = document.getElementById("offsetText");
+
+  let drawing = false, startX = 0, startY = 0;
+
+  // ── Selection rectangle ──────────────────────────────────
+  canvas.addEventListener("mousedown", e => {
+    const r = canvas.getBoundingClientRect();
+    startX = e.clientX - r.left;
+    startY = e.clientY - r.top;
+    drawing = true;
+  });
+
+  canvas.addEventListener("mousemove", e => {
+    if (!drawing) return;
+    const r = canvas.getBoundingClientRect();
+    const mx = e.clientX - r.left;
+    const my = e.clientY - r.top;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = "#00ff00";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(startX, startY, mx - startX, my - startY);
+  });
+
+  canvas.addEventListener("mouseup", e => {
+    if (!drawing) return;
+    drawing = false;
+    const r = canvas.getBoundingClientRect();
+    let ex = e.clientX - r.left;
+    let ey = e.clientY - r.top;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    let x = Math.min(startX, ex);
+    let y = Math.min(startY, ey);
+    let w = Math.abs(ex - startX);
+    let h = Math.abs(ey - startY);
+    if (w < 5 || h < 5) return;
+
+    fetch("/track", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({x: Math.round(x), y: Math.round(y),
+                            w: Math.round(w), h: Math.round(h)})
+    });
+  });
+
+  // ── Buttons ──────────────────────────────────────────────
+  btnId.addEventListener("click", () => {
+    btnId.disabled = true;
+    btnId.innerHTML = "&#x23F3; Identifying…";
+    fetch("/identify", {method: "POST"})
+      .then(r => r.json())
+      .then(d => {
+        if (d.label) labelEl.textContent = d.label;
+        if (d.error) labelEl.textContent = d.error;
+      })
+      .catch(e => labelEl.textContent = "Request failed.")
+      .finally(() => {
+        btnId.innerHTML = "&#x1F50D; Identify";
+        btnId.disabled = false;
+      });
+  });
+
+  btnClr.addEventListener("click", () => {
+    fetch("/clear", {method: "POST"});
+    labelEl.textContent = "—";
+    offEl.textContent = "—";
+  });
+
+  // ── Polling state ────────────────────────────────────────
+  setInterval(() => {
+    fetch("/state").then(r => r.json()).then(s => {
+      if (s.tracking && !s.tracking_lost) {
+        badge.className = "badge bg-success ms-2";
+        badge.textContent = "TRACKING";
+        btnId.disabled = false;
+      } else if (s.tracking_lost) {
+        badge.className = "badge bg-danger ms-2";
+        badge.textContent = "LOST";
+        btnId.disabled = true;
+      } else {
+        badge.className = "badge bg-secondary ms-2";
+        badge.textContent = "IDLE";
+        btnId.disabled = true;
+      }
+      if (s.label) labelEl.textContent = s.label;
+      if (s.offset) {
+        offEl.textContent = `x: ${s.offset.x}  y: ${s.offset.y}`;
+      }
+    }).catch(() => {});
+  }, 500);
+})();
+</script>
+</body>
+</html>

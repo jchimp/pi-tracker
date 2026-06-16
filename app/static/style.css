@@ -1,0 +1,23 @@
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+.video-wrapper {
+  position: relative;
+  display: inline-block;
+  border: 2px solid #333;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.video-wrapper img {
+  display: block;
+}
+#overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  cursor: crosshair;
+}
+.badge {
+  font-size: 1rem;
+}

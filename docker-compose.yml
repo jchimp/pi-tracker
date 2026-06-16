@@ -1,0 +1,48 @@
+version: "3.8"
+
+services:
+  app:
+    build: ./app
+    ports:
+      - "5000:5000"
+    devices:
+      - /dev/video0:/dev/video0
+    volumes:
+      - tracking-data:/data
+    environment:
+      # ── Camera ────────────────────────────────────────────
+      - CAMERA_INDEX=0              # OpenCV device index (try 1 if 0 fails)
+      - FRAME_WIDTH=640             # Capture width in pixels
+      - FRAME_HEIGHT=480            # Capture height in pixels
+      - FPS_TARGET=20               # Target frames per second
+
+      # ── Ollama (remote vision LLM) ───────────────────────
+      - OLLAMA_URL=http://192.168.1.100:11434   # ← Change to your workstation IP
+      - OLLAMA_MODEL=llama3.2-vision:11b
+      - IDENTIFY_PROMPT=Identify this object in one short sentence. Be specific about color, type, and species if applicable.
+
+      # ── MQTT ──────────────────────────────────────────────
+      - MQTT_BROKER=mosquitto       # Docker service name (don't change unless renaming the service)
+      - MQTT_PORT=1883
+      - MQTT_TOPIC=tracker/position
+
+      # ── Logging ───────────────────────────────────────────
+      - LOG_FILE=/data/tracking.ndjson
+
+      # ── Flask ─────────────────────────────────────────────
+      - FLASK_HOST=0.0.0.0
+      - FLASK_PORT=5000
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+    restart: unless-stopped
+
+volumes:
+  tracking-data:
