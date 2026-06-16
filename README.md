@@ -1,4 +1,4 @@
-# pi-tracker
+# Pi-Tracker
 
 **Real-time object tracking + vision LLM identification on a Raspberry Pi.**
 
