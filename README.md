@@ -101,6 +101,30 @@ All settings are controlled via environment variables in `docker-compose.yml`:
 | `FLASK_HOST` | `0.0.0.0` | Flask bind address |
 | `FLASK_PORT` | `5000` | Flask port |
 
+### Vision model alternatives
+
+Any Ollama vision model works — just `ollama pull` it on the host and set
+`OLLAMA_MODEL` to match. All speak the same `/api/generate` API with `images`,
+so no code changes are needed.
+
+| Model | Pull command | Approx. size | Notes |
+|---|---|---|---|
+| **Qwen2.5-VL 7B** | `ollama pull qwen2.5vl` | ~6 GB | Strong all-rounder, current Ollama engine. Good default replacement. |
+| **LLaVA 1.6 7B** | `ollama pull llava` | ~4.7 GB | Mature, lightweight, well-tested. Safe fallback. |
+| **MiniCPM-V 2.6** | `ollama pull minicpm-v` | ~5.5 GB | Efficient, good OCR/detail for its size. |
+| **Moondream 2** | `ollama pull moondream` | ~1.7 GB | Tiny/fast — runs on modest hardware, lower accuracy. |
+| **Llama 3.2 Vision 11B** | `ollama pull llama3.2-vision:11b` | ~7.9 GB | Original default. Uses Ollama's `mllama` architecture (see note below). |
+| **Gemma 3 (vision)** | `ollama pull gemma3` | ~3.3 GB+ | Multimodal variants; check tag for vision support. |
+
+> **Note — `mllama` / Llama 3.2 Vision:** This model uses Ollama's own `mllama`
+> architecture (forked from llama.cpp), so it only runs under Ollama, not
+> LM Studio/llama.cpp. Some Ollama builds have shipped a regression that fails
+> to load existing `mllama` blobs with
+> `error loading model: unknown model architecture: 'mllama'`. If you hit that,
+> re-pull the model first; if it persists it's an Ollama version issue — see
+> [ollama/ollama#16490](https://github.com/ollama/ollama/issues/16490). A
+> non-`mllama` model (Qwen2.5-VL, LLaVA) sidesteps it entirely.
+
 ## MQTT Payload Schema
 
 Published to `tracker/position` on every tracked frame:

@@ -1,7 +1,8 @@
 import base64
 import requests
 import cv2
-from config import OLLAMA_URL, OLLAMA_MODEL, IDENTIFY_PROMPT
+from config import IDENTIFY_PROMPT
+from settings import get_settings
 
 
 def identify(image_bgr):
@@ -9,8 +10,9 @@ def identify(image_bgr):
     _, buf = cv2.imencode(".jpg", image_bgr, [cv2.IMWRITE_JPEG_QUALITY, 90])
     b64 = base64.b64encode(buf.tobytes()).decode("utf-8")
 
+    cfg = get_settings()
     payload = {
-        "model": OLLAMA_MODEL,
+        "model": cfg["ollama_model"],
         "prompt": IDENTIFY_PROMPT,
         "images": [b64],
         "stream": False,
@@ -18,7 +20,7 @@ def identify(image_bgr):
 
     try:
         resp = requests.post(
-            f"{OLLAMA_URL}/api/generate",
+            f"{cfg['ollama_url']}/api/generate",
             json=payload,
             timeout=30,
         )

@@ -57,6 +57,25 @@
         Click <strong>Identify</strong> to ask the vision LLM what
         the tracked object is.
       </p>
+
+      <hr>
+      <h6 class="mb-2">&#x2699;&#xFE0F; Ollama Settings</h6>
+      <div class="mb-2">
+        <label for="ollamaUrl" class="form-label small mb-1">Host URL</label>
+        <input type="text" id="ollamaUrl" class="form-control form-control-sm"
+               placeholder="http://192.168.1.100:11434">
+      </div>
+      <div class="mb-2">
+        <label for="ollamaModel" class="form-label small mb-1">Model</label>
+        <input type="text" id="ollamaModel" class="form-control form-control-sm"
+               placeholder="llama3.2-vision:11b">
+      </div>
+      <div class="d-grid">
+        <button id="btnSaveSettings" class="btn btn-sm btn-outline-primary">
+          &#x1F4BE; Save Settings
+        </button>
+      </div>
+      <div id="settingsNotice" class="small mt-2"></div>
     </div>
 
   </div>
@@ -71,6 +90,10 @@
   const badge   = document.getElementById("statusBadge");
   const labelEl = document.getElementById("labelText");
   const offEl   = document.getElementById("offsetText");
+  const urlEl    = document.getElementById("ollamaUrl");
+  const modelEl  = document.getElementById("ollamaModel");
+  const btnSave  = document.getElementById("btnSaveSettings");
+  const noticeEl = document.getElementById("settingsNotice");
 
   let drawing = false, startX = 0, startY = 0;
 
@@ -136,6 +159,41 @@
     fetch("/clear", {method: "POST"});
     labelEl.textContent = "—";
     offEl.textContent = "—";
+  });
+
+  // ── Settings ─────────────────────────────────────────────
+  let noticeTimer = null;
+  function showNotice(msg, ok) {
+    noticeEl.textContent = msg;
+    noticeEl.className = "small mt-2 " + (ok ? "text-success" : "text-danger");
+    if (noticeTimer) clearTimeout(noticeTimer);
+    if (ok) noticeTimer = setTimeout(() => { noticeEl.textContent = ""; }, 3000);
+  }
+
+  fetch("/settings").then(r => r.json()).then(s => {
+    urlEl.value   = s.ollama_url   || "";
+    modelEl.value = s.ollama_model || "";
+  }).catch(() => {});
+
+  btnSave.addEventListener("click", () => {
+    btnSave.disabled = true;
+    fetch("/settings", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ollama_url: urlEl.value, ollama_model: modelEl.value})
+    })
+      .then(r => r.json().then(d => ({ok: r.ok, d})))
+      .then(({ok, d}) => {
+        if (ok) {
+          urlEl.value   = d.ollama_url;
+          modelEl.value = d.ollama_model;
+          showNotice("✓ Saved — applies to the next Identify.", true);
+        } else {
+          showNotice(d.error || "Save failed.", false);
+        }
+      })
+      .catch(() => showNotice("Request failed.", false))
+      .finally(() => { btnSave.disabled = false; });
   });
 
   // ── Polling state ────────────────────────────────────────

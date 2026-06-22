@@ -4,6 +4,7 @@ from camera import CameraTracker
 from identifier import identify
 from mqtt_publisher import MQTTPublisher
 from config import FLASK_HOST, FLASK_PORT, FRAME_WIDTH, FRAME_HEIGHT
+from settings import get_settings, update_settings
 
 app = Flask(__name__)
 
@@ -92,6 +93,24 @@ def identify_object():
 @app.route("/state", methods=["GET"])
 def state():
     return jsonify(cam.get_state())
+
+
+@app.route("/settings", methods=["GET"])
+def get_settings_route():
+    return jsonify(get_settings())
+
+
+@app.route("/settings", methods=["POST"])
+def update_settings_route():
+    data = request.get_json(force=True)
+    try:
+        updated = update_settings(
+            data.get("ollama_url", ""),
+            data.get("ollama_model", ""),
+        )
+        return jsonify({"ok": True, **updated})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
 
 
 # ── Entry point ────────────────────────────────────────────────────
